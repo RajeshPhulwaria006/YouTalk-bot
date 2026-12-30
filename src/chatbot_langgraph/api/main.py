@@ -30,6 +30,7 @@ from ..services import (
     ConversationService,
     SQLiteConversationRepository,
 )
+from .middleware import InMemoryRateLimitMiddleware, RequestContextMiddleware
 from .routes import chat, conversations, health
 
 logger = logging.getLogger(__name__)
@@ -48,6 +49,7 @@ def create_app(
     authentication are scheduled for later phases.
     """
     cfg = settings or get_settings()
+    cfg.validate_production_cors()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
@@ -136,8 +138,14 @@ def create_app(
         allow_origins=cfg.cors_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "Authorization"],
+        allow_headers=["Content-Type", "Authorization", "X-Request-ID"],
+        expose_headers=["X-Request-ID", "Retry-After"],
     )
+    app.add_middleware(
+        InMemoryRateLimitMiddleware,
+        requests_per_minute=cfg.rate_limit_requests_per_minute,
+    )
+    app.add_middleware(RequestContextMiddleware)
 
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(

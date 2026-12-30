@@ -111,6 +111,25 @@ class Settings(BaseSettings):
         validation_alias="MAX_MESSAGE_CHARS",
         description="Maximum allowed length of a single user chat message.",
     )
+    rate_limit_requests_per_minute: int = Field(
+        default=60,
+        ge=0,
+        le=10_000,
+        validation_alias="RATE_LIMIT_REQUESTS_PER_MINUTE",
+        description=(
+            "Per-client chat requests allowed per minute (0 disables the "
+            "in-memory limiter)."
+        ),
+    )
+
+    def validate_production_cors(self) -> None:
+        """Reject wildcard CORS origins when running in production."""
+        if self.app_env.lower() == "production" and any(
+            origin.strip() == "*" for origin in self.cors_origins
+        ):
+            raise ValueError(
+                "Wildcard CORS_ORIGINS ('*') is not permitted when APP_ENV=production."
+            )
 
     def require_groq_api_key(self) -> str:
         """Return the Groq API key string or raise a clear configuration error."""

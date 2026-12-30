@@ -4,6 +4,7 @@ import {
   Info,
   MessageSquare,
   Moon,
+  PanelLeftClose,
   Pencil,
   Plus,
   Search,
@@ -19,8 +20,10 @@ interface SidebarProps {
   activeId: string | null;
   loading: boolean;
   isOpen: boolean;
+  isCollapsed: boolean;
   theme: "dark" | "light";
   onCloseMobile: () => void;
+  onToggleCollapse: () => void;
   onNewChat: () => void;
   onSelect: (id: string) => void;
   onRename: (id: string, title: string) => Promise<void>;
@@ -46,8 +49,10 @@ export function Sidebar({
   activeId,
   loading,
   isOpen,
+  isCollapsed,
   theme,
   onCloseMobile,
+  onToggleCollapse,
   onNewChat,
   onSelect,
   onRename,
@@ -97,7 +102,11 @@ export function Sidebar({
           onClick={onCloseMobile}
         />
       )}
-      <aside className={`sidebar ${isOpen ? "open" : ""}`} aria-label="Conversations">
+      <aside
+        className={`sidebar ${isOpen ? "open" : ""} ${isCollapsed ? "collapsed" : ""}`}
+        aria-label="Conversations"
+        aria-hidden={isCollapsed || undefined}
+      >
         <div className="sidebar-header">
           <div className="brand-row">
             <BrandMark size={28} />
@@ -106,6 +115,15 @@ export function Sidebar({
               <span className="brand-subtitle">LangGraph</span>
             </div>
           </div>
+          <button
+            type="button"
+            className="icon-btn desktop-only"
+            aria-label="Collapse sidebar"
+            title="Collapse sidebar"
+            onClick={onToggleCollapse}
+          >
+            <PanelLeftClose size={18} />
+          </button>
           <button
             type="button"
             className="icon-btn mobile-only"

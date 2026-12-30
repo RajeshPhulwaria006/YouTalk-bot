@@ -2,7 +2,7 @@
 
 A LangGraph-powered conversational AI application with a FastAPI backend, SSE streaming, Groq chat models, and PostgreSQL persistence (with an explicit local SQLite option for development/tests).
 
-> **Current status (Phase 4 — React prototype):** Modular LangGraph core, FastAPI backend with versioned REST + SSE streaming endpoints, PostgreSQL checkpoint + SQLAlchemy/Alembic persistence layer, local `docker-compose.yml` for PostgreSQL, React + TypeScript + Vite frontend (`frontend/`), and unit + integration tests. The legacy Streamlit UI has been removed. **Not yet production-ready:** authentication/ownership checks and rate limiting are not implemented yet.
+> **Current status (Phase 5 — hardened local/single-user prototype):** Modular LangGraph core, FastAPI backend with versioned REST + SSE streaming endpoints, correlation IDs & structured access logs, single-process rate limiting, production CORS guard, PostgreSQL checkpoint + SQLAlchemy/Alembic persistence, `Dockerfile` + `docker-compose.yml`, React + TypeScript + Vite frontend (`frontend/`) with collapsible sidebar, and unit + integration tests. **Not yet production-ready for public multi-user traffic:** authentication/ownership checks and distributed rate limiting remain future work (see [docs/development.md](docs/development.md)).
 
 ## Architecture (Phase 3)
 
@@ -96,6 +96,7 @@ DATABASE_URL=postgresql://youtalk:youtalk_local_dev@localhost:5432/youtalk
 | `APP_ENV` | No | `development` | Environment label |
 | `CORS_ORIGINS` | No | `["http://localhost:5173","http://127.0.0.1:5173"]` | Allowed frontend origins |
 | `MAX_MESSAGE_CHARS` | No | `8000` | Maximum allowed user message length |
+| `RATE_LIMIT_REQUESTS_PER_MINUTE` | No | `60` | Per-client chat requests/min (`0` disables) |
 
 ### 3. Start PostgreSQL & Run Migrations
 
@@ -148,8 +149,13 @@ Open `http://127.0.0.1:5173`. During development, Vite proxies `/api` and `/heal
 - [x] Phase 2 — FastAPI backend, conversation CRUD, SSE streaming, integration tests
 - [x] Phase 3 — PostgreSQL persistence (`PostgresSaver` + SQLAlchemy + Alembic + Compose)
 - [x] Phase 4 — React + TypeScript + Vite frontend (`frontend/`)
-- [ ] Phase 5 — Hardening (auth, ownership, rate limits, structured logging, backup/restore notes)
+- [x] Phase 5 — Hardening (correlation IDs, structured logs, rate limit, CORS guard, `Dockerfile`, Compose profile, docs)
 - [ ] Phase 6 — Final documentation and release polish
+
+## Documentation
+
+- [Architecture & Tool Extension Guide](docs/architecture.md)
+- [Development, Backup/Restore & Production Checklist](docs/development.md)
 
 ## Author
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, Menu, RefreshCw, X } from "lucide-react";
+import { AlertCircle, Menu, PanelLeftOpen, RefreshCw, X } from "lucide-react";
 import {
   checkReadiness,
   createConversation,
@@ -24,6 +24,7 @@ function deriveTitle(text: string): string {
 export default function App() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
 
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
@@ -239,8 +240,10 @@ export default function App() {
         activeId={activeId}
         loading={loadingList}
         isOpen={sidebarOpen}
+        isCollapsed={sidebarCollapsed}
         theme={theme}
         onCloseMobile={() => setSidebarOpen(false)}
+        onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
         onNewChat={handleNewChat}
         onSelect={(id) => void handleSelectConversation(id)}
         onRename={handleRenameConversation}
@@ -255,10 +258,23 @@ export default function App() {
             type="button"
             className="icon-btn mobile-only"
             aria-label="Open navigation menu"
+            aria-expanded={sidebarOpen}
             onClick={() => setSidebarOpen(true)}
           >
             <Menu size={20} />
           </button>
+          {sidebarCollapsed && (
+            <button
+              type="button"
+              className="icon-btn desktop-only sidebar-reopen-btn"
+              aria-label="Open sidebar"
+              title="Open sidebar"
+              aria-expanded={!sidebarCollapsed}
+              onClick={() => setSidebarCollapsed(false)}
+            >
+              <PanelLeftOpen size={18} />
+            </button>
+          )}
           <span className="status-chip" role="status">
             <span
               className={`status-dot ${

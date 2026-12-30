@@ -16,5 +16,25 @@ services:
       timeout: 5s
       retries: 10
 
+  api:
+    profiles: ["full"]
+    build: .
+    container_name: youtalk-api
+    env_file:
+      - .env
+    environment:
+      PERSISTENCE_BACKEND: postgres
+      DATABASE_URL: postgresql://${POSTGRES_USER:-youtalk}:${POSTGRES_PASSWORD:-youtalk_local_dev}@postgres:5432/${POSTGRES_DB:-youtalk}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
 volumes:
   youtalk_pgdata:
