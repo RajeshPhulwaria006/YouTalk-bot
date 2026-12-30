@@ -2,7 +2,7 @@
 
 A LangGraph-powered conversational AI application with a FastAPI backend, SSE streaming, Groq chat models, and PostgreSQL persistence (with an explicit local SQLite option for development/tests).
 
-> **Current status (Phase 4):** Modular LangGraph core, FastAPI backend with versioned REST + SSE streaming endpoints, PostgreSQL checkpoint + SQLAlchemy/Alembic persistence layer, local `docker-compose.yml` for PostgreSQL, React + TypeScript + Vite frontend (`frontend/`), legacy Streamlit UI, and unit + integration tests. **Not yet production-ready:** authentication/ownership checks and rate limiting are not implemented yet.
+> **Current status (Phase 4 — React prototype):** Modular LangGraph core, FastAPI backend with versioned REST + SSE streaming endpoints, PostgreSQL checkpoint + SQLAlchemy/Alembic persistence layer, local `docker-compose.yml` for PostgreSQL, React + TypeScript + Vite frontend (`frontend/`), and unit + integration tests. The legacy Streamlit UI has been removed. **Not yet production-ready:** authentication/ownership checks and rate limiting are not implemented yet.
 
 ## Architecture (Phase 3)
 
@@ -19,8 +19,6 @@ flowchart TD
     CHAT_S --> GRAPH[graph/builder.py]
     CONV_S --> GRAPH
     GRAPH --> CP["Checkpointer (PostgresSaver or local SqliteSaver)"]
-    UI[Legacy Streamlit UI - main.py] --> WF[workflow.py]
-    WF --> GRAPH
 ```
 
 ### Persistence Design
@@ -118,6 +116,8 @@ uv run pytest -v
 ### 5. Run the FastAPI Backend
 
 ```bash
+uv run youtalk-api
+# or equivalently:
 uv run uvicorn chatbot_langgraph.api:create_app --factory --reload --port 8000
 ```
 
@@ -133,12 +133,6 @@ npm run dev
 ```
 
 Open `http://127.0.0.1:5173`. During development, Vite proxies `/api` and `/health` to `http://127.0.0.1:8000` (or set `VITE_API_BASE_URL` in `frontend/.env`). Never place provider API keys or database credentials in `VITE_*` variables.
-
-### 7. Run Legacy Streamlit UI
-
-```bash
-uv run streamlit run main.py
-```
 
 ## Extending the Graph with a Tool
 

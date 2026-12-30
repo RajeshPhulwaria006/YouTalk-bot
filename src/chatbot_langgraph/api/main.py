@@ -154,3 +154,16 @@ def create_app(
     app.include_router(chat.router)
 
     return app
+
+
+def run() -> None:
+    """Start the FastAPI backend with Uvicorn."""
+    import uvicorn
+
+    uvicorn.run(
+        "chatbot_langgraph.api:create_app",
+        factory=True,
+        host="127.0.0.1",
+        port=8000,
+        reload=True,
+    )
