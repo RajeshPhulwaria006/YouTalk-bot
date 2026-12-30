@@ -1,11 +1,15 @@
 import { useEffect, useRef, type FormEvent, type KeyboardEvent } from "react";
-import { SendHorizontal, Square } from "lucide-react";
+import { SendHorizontal, Square, X } from "lucide-react";
+import type { PromptMode } from "../types/modes";
 
 interface ChatComposerProps {
   value: string;
   onChange: (value: string) => void;
   onSubmit: () => void;
   onStop: () => void;
+  selectedMode: PromptMode | null;
+  onClearMode: () => void;
+  focusTrigger?: number;
   isStreaming: boolean;
   disabled?: boolean;
   maxChars?: number;
@@ -16,6 +20,9 @@ export function ChatComposer({
   onChange,
   onSubmit,
   onStop,
+  selectedMode,
+  onClearMode,
+  focusTrigger = 0,
   isStreaming,
   disabled = false,
   maxChars = 8000,
@@ -28,6 +35,12 @@ export function ChatComposer({
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
   }, [value]);
+
+  useEffect(() => {
+    if (focusTrigger > 0) {
+      textareaRef.current?.focus();
+    }
+  }, [focusTrigger]);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -46,10 +59,31 @@ export function ChatComposer({
   };
 
   const remaining = maxChars - value.length;
+  const placeholder = selectedMode ? selectedMode.placeholder : "Ask anything…";
+  const ModeIcon = selectedMode?.icon;
 
   return (
     <form className="composer" onSubmit={handleSubmit}>
-      <div className="composer-inner">
+      {selectedMode && ModeIcon && (
+        <div className="mode-chip-row">
+          <span className={`mode-chip ${selectedMode.accent}`}>
+            <ModeIcon size={13} aria-hidden="true" />
+            <span>{selectedMode.title}</span>
+            <button
+              type="button"
+              className="mode-chip-clear"
+              onClick={onClearMode}
+              aria-label={`Remove ${selectedMode.title} mode`}
+            >
+              <X size={12} />
+            </button>
+          </span>
+          <span className="mode-chip-hint">
+            Enter your topic below — a tailored prompt will be added automatically.
+          </span>
+        </div>
+      )}
+      <div className={`composer-inner ${selectedMode ? `mode-${selectedMode.accent}` : ""}`}>
         <textarea
           ref={textareaRef}
           rows={1}
@@ -58,8 +92,8 @@ export function ChatComposer({
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Ask anything…"
-          aria-label="Message input"
+          placeholder={placeholder}
+          aria-label={selectedMode ? `${selectedMode.title} topic` : "Message input"}
         />
         {isStreaming ? (
           <button

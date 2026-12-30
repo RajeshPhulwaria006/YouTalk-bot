@@ -1,50 +1,13 @@
-import { ChevronRight, Code2, FlaskConical, LineChart, Rocket } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
+import { PROMPT_MODES, type PromptMode } from "../types/modes";
 import { BrandMark } from "./BrandMark";
 
-interface StarterPrompt {
-  title: string;
-  subtitle: string;
-  prompt: string;
-  accent: "orange" | "green";
-  icon: typeof Code2;
-}
-
-const STARTERS: StarterPrompt[] = [
-  {
-    title: "Explain a concept",
-    subtitle: "Break down a topic step by step",
-    prompt: "Explain how LangGraph manages conversation state and checkpoints step by step.",
-    accent: "orange",
-    icon: Code2,
-  },
-  {
-    title: "Analyze a problem",
-    subtitle: "Compare trade-offs and options",
-    prompt: "Compare SQLite vs PostgreSQL for a multi-user AI chat backend.",
-    accent: "green",
-    icon: LineChart,
-  },
-  {
-    title: "Explore ideas",
-    subtitle: "Brainstorm practical approaches",
-    prompt: "Suggest 5 useful read-only tools I could add to a LangGraph chatbot.",
-    accent: "green",
-    icon: FlaskConical,
-  },
-  {
-    title: "Plan a build",
-    subtitle: "Turn a goal into concrete steps",
-    prompt: "Outline a checklist to harden a FastAPI + React streaming chat app.",
-    accent: "orange",
-    icon: Rocket,
-  },
-];
-
 interface EmptyStateProps {
-  onPickPrompt: (prompt: string) => void;
+  selectedModeId: PromptMode["id"] | null;
+  onSelectMode: (mode: PromptMode) => void;
 }
 
-export function EmptyState({ onPickPrompt }: EmptyStateProps) {
+export function EmptyState({ selectedModeId, onSelectMode }: EmptyStateProps) {
   return (
     <section className="empty-state" aria-label="Welcome">
       <div className="hero-badge">
@@ -54,27 +17,33 @@ export function EmptyState({ onPickPrompt }: EmptyStateProps) {
         Welcome to <span className="accent-orange">YouTalk-bot</span>
       </h1>
       <p className="hero-subtitle">
-        Your stateful AI assistant powered by LangGraph and Groq.
+        Pick a mode below and enter your topic, or start chatting freely.
       </p>
 
       <div className="starter-grid">
-        {STARTERS.map((starter) => {
-          const Icon = starter.icon;
+        {PROMPT_MODES.map((mode) => {
+          const Icon = mode.icon;
+          const isSelected = mode.id === selectedModeId;
           return (
             <button
-              key={starter.title}
+              key={mode.id}
               type="button"
-              className={`starter-card ${starter.accent}`}
-              onClick={() => onPickPrompt(starter.prompt)}
+              aria-pressed={isSelected}
+              className={`starter-card ${mode.accent} ${isSelected ? "selected" : ""}`}
+              onClick={() => onSelectMode(mode)}
             >
-              <span className={`starter-icon ${starter.accent}`} aria-hidden="true">
+              <span className={`starter-icon ${mode.accent}`} aria-hidden="true">
                 <Icon size={20} />
               </span>
               <span className="starter-copy">
-                <span className="starter-title">{starter.title}</span>
-                <span className="starter-subtitle">{starter.subtitle}</span>
+                <span className="starter-title">{mode.title}</span>
+                <span className="starter-subtitle">{mode.subtitle}</span>
               </span>
-              <ChevronRight size={16} className="starter-chevron" aria-hidden="true" />
+              {isSelected ? (
+                <Check size={16} className={`starter-chevron selected-${mode.accent}`} aria-hidden="true" />
+              ) : (
+                <ChevronRight size={16} className="starter-chevron" aria-hidden="true" />
+              )}
             </button>
           );
         })}
