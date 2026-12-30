@@ -297,9 +297,6 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <div className="ambient-glow" aria-hidden="true" />
-      <div className="ambient-orbit" aria-hidden="true" />
-
       <Sidebar
         user={user}
         conversations={conversations}

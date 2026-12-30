@@ -29,10 +29,10 @@ export function EmptyState({ selectedModeId, onSelectMode }: EmptyStateProps) {
               key={mode.id}
               type="button"
               aria-pressed={isSelected}
-              className={`starter-card ${mode.accent} ${isSelected ? "selected" : ""}`}
+              className={`starter-card ${isSelected ? "selected" : ""}`}
               onClick={() => onSelectMode(mode)}
             >
-              <span className={`starter-icon ${mode.accent}`} aria-hidden="true">
+              <span className={`starter-icon ${isSelected ? "selected" : ""}`} aria-hidden="true">
                 <Icon size={20} />
               </span>
               <span className="starter-copy">
@@ -40,7 +40,7 @@ export function EmptyState({ selectedModeId, onSelectMode }: EmptyStateProps) {
                 <span className="starter-subtitle">{mode.subtitle}</span>
               </span>
               {isSelected ? (
-                <Check size={16} className={`starter-chevron selected-${mode.accent}`} aria-hidden="true" />
+                <Check size={16} className="starter-chevron selected" aria-hidden="true" />
               ) : (
                 <ChevronRight size={16} className="starter-chevron" aria-hidden="true" />
               )}

@@ -6,7 +6,6 @@ export interface PromptMode {
   id: PromptModeId;
   title: string;
   subtitle: string;
-  accent: "orange" | "green";
   icon: typeof Code2;
   placeholder: string;
   buildPrompt: (topic: string) => string;
@@ -17,7 +16,6 @@ export const PROMPT_MODES: PromptMode[] = [
     id: "explain",
     title: "Explain a concept",
     subtitle: "Break down a topic step by step",
-    accent: "orange",
     icon: Code2,
     placeholder: "Enter a concept to explain (e.g., LangGraph checkpoints, transformers)…",
     buildPrompt: (topic) =>
@@ -27,7 +25,6 @@ export const PROMPT_MODES: PromptMode[] = [
     id: "analyze",
     title: "Analyze a problem",
     subtitle: "Compare trade-offs and options",
-    accent: "green",
     icon: LineChart,
     placeholder: "Describe the problem or decision to analyze…",
     buildPrompt: (topic) =>
@@ -37,7 +34,6 @@ export const PROMPT_MODES: PromptMode[] = [
     id: "explore",
     title: "Explore ideas",
     subtitle: "Brainstorm practical approaches",
-    accent: "green",
     icon: FlaskConical,
     placeholder: "Enter a topic or goal to brainstorm ideas for…",
     buildPrompt: (topic) =>
@@ -47,7 +43,6 @@ export const PROMPT_MODES: PromptMode[] = [
     id: "plan",
     title: "Plan a build",
     subtitle: "Turn a goal into concrete steps",
-    accent: "orange",
     icon: Rocket,
     placeholder: "Enter what you want to build (e.g., RAG doc assistant, CLI tool)…",
     buildPrompt: (topic) =>

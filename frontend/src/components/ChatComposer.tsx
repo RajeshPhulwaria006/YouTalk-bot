@@ -66,7 +66,7 @@ export function ChatComposer({
     <form className="composer" onSubmit={handleSubmit}>
       {selectedMode && ModeIcon && (
         <div className="mode-chip-row">
-          <span className={`mode-chip ${selectedMode.accent}`}>
+          <span className="mode-chip">
             <ModeIcon size={13} aria-hidden="true" />
             <span>{selectedMode.title}</span>
             <button
@@ -83,7 +83,7 @@ export function ChatComposer({
           </span>
         </div>
       )}
-      <div className={`composer-inner ${selectedMode ? `mode-${selectedMode.accent}` : ""}`}>
+      <div className={`composer-inner ${selectedMode ? "has-mode" : ""}`}>
         <textarea
           ref={textareaRef}
           rows={1}

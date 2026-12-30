@@ -35,9 +35,6 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
 
   return (
     <div className="auth-shell">
-      <div className="ambient-glow" aria-hidden="true" />
-      <div className="ambient-orbit" aria-hidden="true" />
-
       <div className="auth-card">
         <div className="auth-brand">
           <BrandMark size={40} />
