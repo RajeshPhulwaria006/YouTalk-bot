@@ -51,6 +51,23 @@ class Settings(BaseSettings):
         validation_alias="SQLITE_DB_NAME",
         description="SQLite database filename stored under src/database/.",
     )
+    app_env: str = Field(
+        default="development",
+        validation_alias="APP_ENV",
+        description="Runtime environment name (e.g. development, test, production).",
+    )
+    cors_origins: list[str] = Field(
+        default=["http://localhost:5173", "http://127.0.0.1:5173"],
+        validation_alias="CORS_ORIGINS",
+        description="Allowed frontend origins for CORS.",
+    )
+    max_message_chars: int = Field(
+        default=8000,
+        ge=1,
+        le=100_000,
+        validation_alias="MAX_MESSAGE_CHARS",
+        description="Maximum allowed length of a single user chat message.",
+    )
 
     def require_groq_api_key(self) -> str:
         """Return the Groq API key string or raise a clear configuration error."""
