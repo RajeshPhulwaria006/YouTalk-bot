@@ -1,0 +1,27 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+src/database/
+*.egg-info
+.pytest_cache/
+
+# Virtual environments
+.venv
+
+# Environment files (keep .env.example tracked)
+.env
+.env.*
+!.env.example
+
+# Logs and local artifacts
+*.log
+*.db
+*.db-shm
+*.db-wal
+
+# Frontend build output
+frontend/node_modules/
+frontend/dist/
