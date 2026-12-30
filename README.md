@@ -2,7 +2,7 @@
 
 A LangGraph-powered conversational AI application with a FastAPI backend, SSE streaming, Groq chat models, and PostgreSQL persistence (with an explicit local SQLite option for development/tests).
 
-> **Current status (Phase 3):** Modular LangGraph core, FastAPI backend with versioned REST + SSE streaming endpoints, PostgreSQL checkpoint + SQLAlchemy/Alembic persistence layer, local `docker-compose.yml` for PostgreSQL, legacy Streamlit UI, and unit + integration tests. **Not yet production-ready:** authentication/ownership checks, rate limiting, and the React frontend are not implemented yet.
+> **Current status (Phase 4):** Modular LangGraph core, FastAPI backend with versioned REST + SSE streaming endpoints, PostgreSQL checkpoint + SQLAlchemy/Alembic persistence layer, local `docker-compose.yml` for PostgreSQL, React + TypeScript + Vite frontend (`frontend/`), legacy Streamlit UI, and unit + integration tests. **Not yet production-ready:** authentication/ownership checks and rate limiting are not implemented yet.
 
 ## Architecture (Phase 3)
 
@@ -123,7 +123,18 @@ uv run uvicorn chatbot_langgraph.api:create_app --factory --reload --port 8000
 
 Interactive OpenAPI docs: `http://127.0.0.1:8000/docs`.
 
-### 6. Run Legacy Streamlit UI
+### 6. Run the React Frontend
+
+```bash
+cd frontend
+cp .env.example .env
+npm install
+npm run dev
+```
+
+Open `http://127.0.0.1:5173`. During development, Vite proxies `/api` and `/health` to `http://127.0.0.1:8000` (or set `VITE_API_BASE_URL` in `frontend/.env`). Never place provider API keys or database credentials in `VITE_*` variables.
+
+### 7. Run Legacy Streamlit UI
 
 ```bash
 uv run streamlit run main.py
@@ -142,7 +153,7 @@ uv run streamlit run main.py
 - [x] Phase 1 — Modular graph core, typed config, lazy initialization, unit tests
 - [x] Phase 2 — FastAPI backend, conversation CRUD, SSE streaming, integration tests
 - [x] Phase 3 — PostgreSQL persistence (`PostgresSaver` + SQLAlchemy + Alembic + Compose)
-- [ ] Phase 4 — React + TypeScript + Vite frontend
+- [x] Phase 4 — React + TypeScript + Vite frontend (`frontend/`)
 - [ ] Phase 5 — Hardening (auth, ownership, rate limits, structured logging, backup/restore notes)
 - [ ] Phase 6 — Final documentation and release polish
 
