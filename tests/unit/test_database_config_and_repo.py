@@ -85,15 +85,18 @@ def test_alembic_migrations_and_sqlalchemy_repository(tmp_path: Path) -> None:
     alembic_cfg.set_main_option("script_location", str(REPO_ROOT / "migrations"))
     alembic_cfg.set_main_option("sqlalchemy.url", db_url)
 
-    # Upgrade from an empty database.
+    # Upgrade from an empty database (0001 + 0002).
     command.upgrade(alembic_cfg, "head")
 
     engine = create_engine(db_url)
     try:
         inspector = inspect(engine)
-        assert "conversations" in inspector.get_table_names()
+        tables = set(inspector.get_table_names())
+        assert "conversations" in tables
+        assert "users" in tables
         indexes = {idx["name"] for idx in inspector.get_indexes("conversations")}
         assert "idx_conversations_updated_at" in indexes
+        assert "idx_conversations_owner_updated" in indexes
 
         repo = SQLAlchemyConversationRepository(create_session_factory(engine))
         assert repo.ping() is True

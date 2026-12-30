@@ -4,16 +4,20 @@ import {
   checkReadiness,
   createConversation,
   deleteConversation,
+  fetchCurrentUser,
+  getAuthToken,
   getConversation,
   listConversations,
   renameConversation,
+  setAuthToken,
   streamChat,
 } from "./api/client";
+import { AuthScreen } from "./components/AuthScreen";
 import { ChatComposer } from "./components/ChatComposer";
 import { EmptyState } from "./components/EmptyState";
 import { MessageBubble } from "./components/MessageBubble";
 import { Sidebar } from "./components/Sidebar";
-import type { ChatMessage, ConversationSummary } from "./types/chat";
+import type { AuthUser, ChatMessage, ConversationSummary } from "./types/chat";
 import type { PromptMode } from "./types/modes";
 
 function deriveTitle(text: string): string {
@@ -27,6 +31,8 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [authChecking, setAuthChecking] = useState(() => Boolean(getAuthToken()));
 
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -73,8 +79,38 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    void refreshConversations();
-  }, [refreshConversations]);
+    const token = getAuthToken();
+    if (!token) {
+      setAuthChecking(false);
+      return;
+    }
+    fetchCurrentUser()
+      .then((currentUser) => setUser(currentUser))
+      .catch(() => {
+        setAuthToken(null);
+        setUser(null);
+      })
+      .finally(() => setAuthChecking(false));
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      void refreshConversations();
+    }
+  }, [user, refreshConversations]);
+
+  const handleLogout = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setAuthToken(null);
+    setUser(null);
+    setConversations([]);
+    setActiveId(null);
+    setMessages([]);
+    setDraft("");
+    setSelectedMode(null);
+    setError(null);
+  };
 
   const handleNewChat = () => {
     abortRef.current?.abort();
@@ -247,12 +283,25 @@ export default function App() {
     }
   };
 
+  if (authChecking) {
+    return (
+      <div className="auth-shell">
+        <div className="center-state">Loading session…</div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthScreen onAuthenticated={(authedUser) => setUser(authedUser)} />;
+  }
+
   return (
     <div className="app-shell">
       <div className="ambient-glow" aria-hidden="true" />
       <div className="ambient-orbit" aria-hidden="true" />
 
       <Sidebar
+        user={user}
         conversations={conversations}
         activeId={activeId}
         loading={loadingList}
@@ -267,6 +316,7 @@ export default function App() {
         onDelete={handleDeleteConversation}
         onToggleTheme={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
         onOpenAbout={() => setAboutOpen(true)}
+        onLogout={handleLogout}
       />
 
       <main className="main-panel">
@@ -404,8 +454,8 @@ export default function App() {
               history and Server-Sent Event (SSE) streaming.
             </p>
             <p className="modal-note">
-              Note: Currently running in single-user / local development mode
-              without authentication.
+              Signed in as {user.email}. Each account only sees its own
+              conversations.
             </p>
           </div>
         </div>

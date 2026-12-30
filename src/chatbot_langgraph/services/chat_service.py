@@ -34,9 +34,13 @@ class ChatService:
         self._graph = graph
         self._conversation_service = conversation_service
 
-    def invoke_chat(self, conversation_id: UUID, message: str) -> ChatResult:
+    def invoke_chat(
+        self, conversation_id: UUID, message: str, *, owner_id: UUID | None = None
+    ) -> ChatResult:
         """Execute a single chat turn and return the final assistant text."""
-        record = self._conversation_service.get_conversation(conversation_id)
+        record = self._conversation_service.get_conversation(
+            conversation_id, owner_id=owner_id
+        )
         config = {"configurable": {"thread_id": record.thread_id}}
         result = self._graph.invoke(
             {"messages": [HumanMessage(content=message)]},
@@ -53,13 +57,15 @@ class ChatService:
         return ChatResult(conversation_id=record.id, content=content)
 
     def stream_chat(
-        self, conversation_id: UUID, message: str
+        self, conversation_id: UUID, message: str, *, owner_id: UUID | None = None
     ) -> Iterator[tuple[str, dict[str, Any]]]:
         """Yield structured SSE `(event, payload)` pairs for a chat turn.
 
         Never exposes internal exception text, stack traces, or secrets.
         """
-        record = self._conversation_service.get_conversation(conversation_id)
+        record = self._conversation_service.get_conversation(
+            conversation_id, owner_id=owner_id
+        )
         config = {"configurable": {"thread_id": record.thread_id}}
         chunks: list[str] = []
 

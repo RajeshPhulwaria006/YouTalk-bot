@@ -1,3 +1,3 @@
-from . import chat, conversations, health
+from . import auth, chat, conversations, health
 
-__all__ = ["chat", "conversations", "health"]
+__all__ = ["auth", "chat", "conversations", "health"]

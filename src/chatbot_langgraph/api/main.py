@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import secrets
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -9,6 +10,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from langgraph.graph.state import CompiledStateGraph
 
+from ..auth import (
+    AuthService,
+    SQLAlchemyUserRepository,
+    SQLiteUserRepository,
+    UserRepository,
+)
 from ..config import Settings, get_settings
 from ..database import (
     SQLAlchemyConversationRepository,
@@ -31,9 +38,21 @@ from ..services import (
     SQLiteConversationRepository,
 )
 from .middleware import InMemoryRateLimitMiddleware, RequestContextMiddleware
-from .routes import chat, conversations, health
+from .routes import auth, chat, conversations, health
 
 logger = logging.getLogger(__name__)
+
+
+def _resolve_jwt_secret(settings: Settings) -> str:
+    if settings.jwt_secret_key is not None:
+        secret = settings.jwt_secret_key.get_secret_value().strip()
+        if secret:
+            return secret
+    logger.warning(
+        "JWT_SECRET_KEY is not set; generating an ephemeral development secret. "
+        "Tokens will be invalidated on restart."
+    )
+    return secrets.token_urlsafe(32)
 
 
 def create_app(
@@ -41,35 +60,36 @@ def create_app(
     settings: Settings | None = None,
     graph: CompiledStateGraph | None = None,
     conversation_repo: ConversationRepository | None = None,
+    user_repo: UserRepository | None = None,
 ) -> FastAPI:
-    """Create and configure the FastAPI application.
-
-    Phase 2 runs in single-user, local-only mode backed by SQLite when no
-    injected ``graph`` or ``conversation_repo`` is supplied. PostgreSQL and
-    authentication are scheduled for later phases.
-    """
+    """Create and configure the FastAPI application."""
     cfg = settings or get_settings()
-    cfg.validate_production_cors()
+    cfg.validate_production_security()
+    jwt_secret = _resolve_jwt_secret(cfg)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         owned_sqlite_checkpointer = None
         owned_sqlite_repo: SQLiteConversationRepository | None = None
+        owned_sqlite_user_repo: SQLiteUserRepository | None = None
         owned_pg_pool = None
         owned_sa_engine = None
 
         active_repo = conversation_repo
+        active_user_repo = user_repo
         active_graph = graph
 
         try:
             if cfg.persistence_backend == "postgres":
                 # Fail fast if DATABASE_URL is missing; never fall back to SQLite.
                 db_url = cfg.require_database_url()
-                if active_repo is None:
+                if active_repo is None or active_user_repo is None:
                     owned_sa_engine = create_sqlalchemy_engine(db_url)
-                    active_repo = SQLAlchemyConversationRepository(
-                        create_session_factory(owned_sa_engine)
-                    )
+                    session_factory = create_session_factory(owned_sa_engine)
+                    if active_repo is None:
+                        active_repo = SQLAlchemyConversationRepository(session_factory)
+                    if active_user_repo is None:
+                        active_user_repo = SQLAlchemyUserRepository(session_factory)
                 if active_graph is None:
                     owned_pg_pool = create_checkpoint_pool(
                         db_url,
@@ -85,10 +105,13 @@ def create_app(
                         tool_registry=get_default_tool_registry(),
                     )
             else:
+                db_path = DB_DIR / cfg.sqlite_db_name
+                if active_user_repo is None:
+                    owned_sqlite_user_repo = SQLiteUserRepository(db_path)
+                    owned_sqlite_user_repo.setup()
+                    active_user_repo = owned_sqlite_user_repo
                 if active_repo is None:
-                    owned_sqlite_repo = SQLiteConversationRepository(
-                        DB_DIR / cfg.sqlite_db_name
-                    )
+                    owned_sqlite_repo = SQLiteConversationRepository(db_path)
                     owned_sqlite_repo.setup()
                     active_repo = owned_sqlite_repo
                 if active_graph is None:
@@ -101,12 +124,16 @@ def create_app(
                         tool_registry=get_default_tool_registry(),
                     )
 
+            auth_service = AuthService(active_user_repo)
             conv_service = ConversationService(active_repo, active_graph)
             chat_service = ChatService(active_graph, conv_service)
 
             app.state.settings = cfg
+            app.state.jwt_secret = jwt_secret
             app.state.graph = active_graph
             app.state.conversation_repo = active_repo
+            app.state.user_repo = active_user_repo
+            app.state.auth_service = auth_service
             app.state.conversation_service = conv_service
             app.state.chat_service = chat_service
 
@@ -118,6 +145,8 @@ def create_app(
                 owned_sqlite_checkpointer.conn.close()
             if owned_sqlite_repo is not None:
                 owned_sqlite_repo.close()
+            if owned_sqlite_user_repo is not None:
+                owned_sqlite_user_repo.close()
             if owned_pg_pool is not None:
                 owned_pg_pool.close()
             if owned_sa_engine is not None:
@@ -125,10 +154,10 @@ def create_app(
 
     app = FastAPI(
         title="YouTalk-bot API",
-        version="0.2.0",
+        version="0.5.0",
         description=(
-            "FastAPI backend for YouTalk-bot (LangGraph conversational AI). "
-            "Currently single-user/local-only without authentication."
+            "FastAPI backend for YouTalk-bot (LangGraph conversational AI) "
+            "with JWT authentication and per-user conversation ownership."
         ),
         lifespan=lifespan,
     )
@@ -158,6 +187,7 @@ def create_app(
         )
 
     app.include_router(health.router)
+    app.include_router(auth.router)
     app.include_router(conversations.router)
     app.include_router(chat.router)
 

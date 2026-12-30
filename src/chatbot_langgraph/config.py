@@ -121,6 +121,23 @@ class Settings(BaseSettings):
             "in-memory limiter)."
         ),
     )
+    jwt_secret_key: SecretStr | None = Field(
+        default=None,
+        validation_alias="JWT_SECRET_KEY",
+        description="Signing secret for JWT access tokens (min 32 chars in production).",
+    )
+    jwt_algorithm: str = Field(
+        default="HS256",
+        validation_alias="JWT_ALGORITHM",
+        description="JWT signing algorithm.",
+    )
+    access_token_expire_minutes: int = Field(
+        default=60,
+        ge=1,
+        le=10_080,
+        validation_alias="ACCESS_TOKEN_EXPIRE_MINUTES",
+        description="Lifetime of issued JWT access tokens in minutes.",
+    )
 
     def validate_production_cors(self) -> None:
         """Reject wildcard CORS origins when running in production."""
@@ -130,6 +147,20 @@ class Settings(BaseSettings):
             raise ValueError(
                 "Wildcard CORS_ORIGINS ('*') is not permitted when APP_ENV=production."
             )
+
+    def validate_production_security(self) -> None:
+        """Enforce security invariants before serving traffic in production."""
+        self.validate_production_cors()
+        if self.app_env.lower() == "production":
+            secret = (
+                self.jwt_secret_key.get_secret_value().strip()
+                if self.jwt_secret_key is not None
+                else ""
+            )
+            if len(secret) < 32:
+                raise ValueError(
+                    "JWT_SECRET_KEY must be set to at least 32 characters when APP_ENV=production."
+                )
 
     def require_groq_api_key(self) -> str:
         """Return the Groq API key string or raise a clear configuration error."""

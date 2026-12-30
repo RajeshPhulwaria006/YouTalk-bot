@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Check,
   Info,
+  LogOut,
   MessageSquare,
   Moon,
   PanelLeftClose,
@@ -12,10 +13,11 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import type { ConversationSummary } from "../types/chat";
+import type { AuthUser, ConversationSummary } from "../types/chat";
 import { BrandMark } from "./BrandMark";
 
 interface SidebarProps {
+  user: AuthUser;
   conversations: ConversationSummary[];
   activeId: string | null;
   loading: boolean;
@@ -30,6 +32,7 @@ interface SidebarProps {
   onDelete: (id: string) => Promise<void>;
   onToggleTheme: () => void;
   onOpenAbout: () => void;
+  onLogout: () => void;
 }
 
 function formatRelativeTime(iso: string): string {
@@ -45,6 +48,7 @@ function formatRelativeTime(iso: string): string {
 }
 
 export function Sidebar({
+  user,
   conversations,
   activeId,
   loading,
@@ -59,6 +63,7 @@ export function Sidebar({
   onDelete,
   onToggleTheme,
   onOpenAbout,
+  onLogout,
 }: SidebarProps) {
   const [query, setQuery] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -258,6 +263,21 @@ export function Sidebar({
         </div>
 
         <div className="sidebar-footer">
+          <div className="user-pill" title={user.email}>
+            <span className="user-pill-info">
+              <span className="user-pill-name">{user.display_name}</span>
+              <span className="user-pill-email">{user.email}</span>
+            </span>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Sign out"
+              title="Sign out"
+              onClick={onLogout}
+            >
+              <LogOut size={15} />
+            </button>
+          </div>
           <button type="button" className="footer-link" onClick={onOpenAbout}>
             <Info size={16} />
             <span>About</span>

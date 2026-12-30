@@ -6,10 +6,16 @@ from collections.abc import Iterator
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 
+from ...auth import UserRecord
 from ...config import Settings
 from ...services import ChatService, ConversationNotFoundError, ConversationService
 from ...stream import SSE_HEADERS, format_sse_event
-from ..dependencies import get_app_settings, get_chat_service, get_conversation_service
+from ..dependencies import (
+    get_app_settings,
+    get_chat_service,
+    get_conversation_service,
+    get_current_user,
+)
 from ..schemas import ChatRequest, ChatResponse
 
 logger = logging.getLogger(__name__)
@@ -27,20 +33,25 @@ def _validate_message_size(message: str, settings: Settings) -> None:
 @router.post("", response_model=ChatResponse)
 def chat(
     payload: ChatRequest,
+    current_user: UserRecord = Depends(get_current_user),
     settings: Settings = Depends(get_app_settings),
     chat_service: ChatService = Depends(get_chat_service),
 ) -> ChatResponse:
-    """Non-streaming chat endpoint."""
+    """Non-streaming chat endpoint scoped to the authenticated user."""
     _validate_message_size(payload.message, settings)
     try:
-        result = chat_service.invoke_chat(payload.conversation_id, payload.message)
+        result = chat_service.invoke_chat(
+            payload.conversation_id, payload.message, owner_id=current_user.id
+        )
     except ConversationNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Conversation not found.",
         ) from exc
     except Exception as exc:
-        logger.exception("Chat invocation failed for conversation_id=%s", payload.conversation_id)
+        logger.exception(
+            "Chat invocation failed for conversation_id=%s", payload.conversation_id
+        )
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Unable to generate a response right now. Please try again.",
@@ -51,6 +62,7 @@ def chat(
 @router.post("/stream")
 def chat_stream(
     payload: ChatRequest,
+    current_user: UserRecord = Depends(get_current_user),
     settings: Settings = Depends(get_app_settings),
     conversation_service: ConversationService = Depends(get_conversation_service),
     chat_service: ChatService = Depends(get_chat_service),
@@ -63,10 +75,10 @@ def chat_stream(
       - ``error``: ``{"code": "<code>", "message": "<safe message>"}``
     """
     _validate_message_size(payload.message, settings)
-    # Verify conversation existence before returning the streaming response so
-    # missing IDs receive a proper HTTP 404 status.
     try:
-        conversation_service.get_conversation(payload.conversation_id)
+        conversation_service.get_conversation(
+            payload.conversation_id, owner_id=current_user.id
+        )
     except ConversationNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -75,7 +87,7 @@ def chat_stream(
 
     def event_stream() -> Iterator[str]:
         for event_name, data in chat_service.stream_chat(
-            payload.conversation_id, payload.message
+            payload.conversation_id, payload.message, owner_id=current_user.id
         ):
             yield format_sse_event(event_name, data)
 

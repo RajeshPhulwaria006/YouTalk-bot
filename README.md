@@ -154,6 +154,7 @@ Open `http://127.0.0.1:5173`. During development, Vite proxies `/api` and `/heal
 
 ## Documentation
 
+- [PostgreSQL Setup Guide (Users, Chats & Checkpoints)](docs/postgres-setup.md)
 - [Architecture & Tool Extension Guide](docs/architecture.md)
 - [Development, Backup/Restore & Production Checklist](docs/development.md)
 

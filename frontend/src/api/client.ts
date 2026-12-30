@@ -1,4 +1,6 @@
 import type {
+  AuthResponse,
+  AuthUser,
   ConversationDetail,
   ConversationSummary,
   HealthResponse,
@@ -8,9 +10,35 @@ import { parseSseChunk } from "./sse";
 
 const RAW_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").trim();
 const API_BASE_URL = RAW_BASE_URL.replace(/\/+$/, "");
+const TOKEN_STORAGE_KEY = "youtalk_access_token";
 
 function apiUrl(path: string): string {
   return `${API_BASE_URL}${path}`;
+}
+
+export function getAuthToken(): string | null {
+  try {
+    return window.localStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthToken(token: string | null): void {
+  try {
+    if (token) {
+      window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors in restricted browser contexts.
+  }
+}
+
+function authHeaders(): Record<string, string> {
+  const token = getAuthToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
 export class ApiError extends Error {
@@ -40,6 +68,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: {
       "Content-Type": "application/json",
+      ...authHeaders(),
       ...init?.headers,
     },
   });
@@ -53,6 +82,35 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
 
 export function checkReadiness(): Promise<HealthResponse> {
   return requestJson<HealthResponse>("/health/ready");
+}
+
+export async function registerAccount(
+  email: string,
+  displayName: string,
+  password: string,
+): Promise<AuthResponse> {
+  const data = await requestJson<AuthResponse>("/api/v1/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ email, display_name: displayName, password }),
+  });
+  setAuthToken(data.access_token);
+  return data;
+}
+
+export async function loginAccount(
+  email: string,
+  password: string,
+): Promise<AuthResponse> {
+  const data = await requestJson<AuthResponse>("/api/v1/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+  setAuthToken(data.access_token);
+  return data;
+}
+
+export function fetchCurrentUser(): Promise<AuthUser> {
+  return requestJson<AuthUser>("/api/v1/auth/me");
 }
 
 export async function listConversations(): Promise<ConversationSummary[]> {
@@ -93,7 +151,7 @@ export function renameConversation(
 export async function deleteConversation(conversationId: string): Promise<void> {
   const response = await fetch(
     apiUrl(`/api/v1/conversations/${encodeURIComponent(conversationId)}`),
-    { method: "DELETE" },
+    { method: "DELETE", headers: authHeaders() },
   );
   if (!response.ok) {
     throw new ApiError(await readErrorMessage(response), response.status);
@@ -108,7 +166,7 @@ export async function streamChat(
 ): Promise<void> {
   const response = await fetch(apiUrl("/api/v1/chat/stream"), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify({ conversation_id: conversationId, message }),
     signal,
   });
