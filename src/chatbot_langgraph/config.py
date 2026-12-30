@@ -1,9 +1,28 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def normalize_psycopg_url(url: str) -> str:
+    """Convert a SQLAlchemy PostgreSQL URL into a libpq/psycopg URL."""
+    cleaned = url.strip()
+    if cleaned.startswith("postgresql+psycopg://"):
+        return "postgresql://" + cleaned.removeprefix("postgresql+psycopg://")
+    return cleaned
+
+
+def normalize_sqlalchemy_url(url: str) -> str:
+    """Convert a PostgreSQL URL to use SQLAlchemy's psycopg3 dialect."""
+    cleaned = url.strip()
+    if cleaned.startswith("postgresql://"):
+        return "postgresql+psycopg://" + cleaned.removeprefix("postgresql://")
+    if cleaned.startswith("postgres://"):
+        return "postgresql+psycopg://" + cleaned.removeprefix("postgres://")
+    return cleaned
 
 
 class Settings(BaseSettings):
@@ -46,6 +65,30 @@ class Settings(BaseSettings):
         validation_alias="LLM_MAX_RETRIES",
         description="Maximum number of retries for transient LLM errors.",
     )
+    persistence_backend: Literal["sqlite", "postgres"] = Field(
+        default="sqlite",
+        validation_alias="PERSISTENCE_BACKEND",
+        description="Persistence backend: 'sqlite' (local dev) or 'postgres'.",
+    )
+    database_url: SecretStr | None = Field(
+        default=None,
+        validation_alias="DATABASE_URL",
+        description="PostgreSQL connection URL (required when PERSISTENCE_BACKEND=postgres).",
+    )
+    db_pool_min_size: int = Field(
+        default=1,
+        ge=1,
+        le=50,
+        validation_alias="DB_POOL_MIN_SIZE",
+        description="Minimum connections in the psycopg checkpointer pool.",
+    )
+    db_pool_max_size: int = Field(
+        default=10,
+        ge=1,
+        le=100,
+        validation_alias="DB_POOL_MAX_SIZE",
+        description="Maximum connections in the psycopg checkpointer pool.",
+    )
     sqlite_db_name: str = Field(
         default="chatbot.db",
         validation_alias="SQLITE_DB_NAME",
@@ -81,6 +124,27 @@ class Settings(BaseSettings):
                 "GROQ_API_KEY is empty. Provide a valid key in your environment or .env file."
             )
         return value
+
+    def require_database_url(self) -> str:
+        """Return the raw PostgreSQL URL or raise a clear configuration error."""
+        if self.database_url is None:
+            raise ValueError(
+                "DATABASE_URL is not configured. Set it in your environment or .env file."
+            )
+        value = self.database_url.get_secret_value().strip()
+        if not value:
+            raise ValueError(
+                "DATABASE_URL is empty. Provide a valid PostgreSQL URL."
+            )
+        return value
+
+    def psycopg_database_url(self) -> str:
+        """Return a psycopg-compatible PostgreSQL connection string."""
+        return normalize_psycopg_url(self.require_database_url())
+
+    def sqlalchemy_database_url(self) -> str:
+        """Return a SQLAlchemy psycopg3-dialect PostgreSQL connection string."""
+        return normalize_sqlalchemy_url(self.require_database_url())
 
 
 @lru_cache(maxsize=1)

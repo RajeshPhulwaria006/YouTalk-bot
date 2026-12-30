@@ -10,6 +10,13 @@ from fastapi.responses import JSONResponse
 from langgraph.graph.state import CompiledStateGraph
 
 from ..config import Settings, get_settings
+from ..database import (
+    SQLAlchemyConversationRepository,
+    create_checkpoint_pool,
+    create_postgres_checkpointer,
+    create_session_factory,
+    create_sqlalchemy_engine,
+)
 from ..db_ops import DB_DIR, connect
 from ..graph import (
     DEFAULT_SYSTEM_PROMPT,
@@ -44,43 +51,75 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
-        owned_checkpointer = None
-        owned_repo: SQLiteConversationRepository | None = None
+        owned_sqlite_checkpointer = None
+        owned_sqlite_repo: SQLiteConversationRepository | None = None
+        owned_pg_pool = None
+        owned_sa_engine = None
 
         active_repo = conversation_repo
         active_graph = graph
 
-        if active_repo is None:
-            owned_repo = SQLiteConversationRepository(DB_DIR / cfg.sqlite_db_name)
-            owned_repo.setup()
-            active_repo = owned_repo
-
-        if active_graph is None:
-            owned_checkpointer = connect(cfg.sqlite_db_name)
-            llm = build_chat_model(cfg)
-            active_graph = build_chat_graph(
-                llm,
-                checkpointer=owned_checkpointer,
-                system_prompt=DEFAULT_SYSTEM_PROMPT,
-                tool_registry=get_default_tool_registry(),
-            )
-
-        conv_service = ConversationService(active_repo, active_graph)
-        chat_service = ChatService(active_graph, conv_service)
-
-        app.state.settings = cfg
-        app.state.graph = active_graph
-        app.state.conversation_repo = active_repo
-        app.state.conversation_service = conv_service
-        app.state.chat_service = chat_service
-
         try:
+            if cfg.persistence_backend == "postgres":
+                # Fail fast if DATABASE_URL is missing; never fall back to SQLite.
+                db_url = cfg.require_database_url()
+                if active_repo is None:
+                    owned_sa_engine = create_sqlalchemy_engine(db_url)
+                    active_repo = SQLAlchemyConversationRepository(
+                        create_session_factory(owned_sa_engine)
+                    )
+                if active_graph is None:
+                    owned_pg_pool = create_checkpoint_pool(
+                        db_url,
+                        min_size=cfg.db_pool_min_size,
+                        max_size=cfg.db_pool_max_size,
+                    )
+                    saver = create_postgres_checkpointer(owned_pg_pool)
+                    llm = build_chat_model(cfg)
+                    active_graph = build_chat_graph(
+                        llm,
+                        checkpointer=saver,
+                        system_prompt=DEFAULT_SYSTEM_PROMPT,
+                        tool_registry=get_default_tool_registry(),
+                    )
+            else:
+                if active_repo is None:
+                    owned_sqlite_repo = SQLiteConversationRepository(
+                        DB_DIR / cfg.sqlite_db_name
+                    )
+                    owned_sqlite_repo.setup()
+                    active_repo = owned_sqlite_repo
+                if active_graph is None:
+                    owned_sqlite_checkpointer = connect(cfg.sqlite_db_name)
+                    llm = build_chat_model(cfg)
+                    active_graph = build_chat_graph(
+                        llm,
+                        checkpointer=owned_sqlite_checkpointer,
+                        system_prompt=DEFAULT_SYSTEM_PROMPT,
+                        tool_registry=get_default_tool_registry(),
+                    )
+
+            conv_service = ConversationService(active_repo, active_graph)
+            chat_service = ChatService(active_graph, conv_service)
+
+            app.state.settings = cfg
+            app.state.graph = active_graph
+            app.state.conversation_repo = active_repo
+            app.state.conversation_service = conv_service
+            app.state.chat_service = chat_service
+
             yield
         finally:
-            if owned_checkpointer is not None and hasattr(owned_checkpointer, "conn"):
-                owned_checkpointer.conn.close()
-            if owned_repo is not None:
-                owned_repo.close()
+            if owned_sqlite_checkpointer is not None and hasattr(
+                owned_sqlite_checkpointer, "conn"
+            ):
+                owned_sqlite_checkpointer.conn.close()
+            if owned_sqlite_repo is not None:
+                owned_sqlite_repo.close()
+            if owned_pg_pool is not None:
+                owned_pg_pool.close()
+            if owned_sa_engine is not None:
+                owned_sa_engine.dispose()
 
     app = FastAPI(
         title="YouTalk-bot API",
